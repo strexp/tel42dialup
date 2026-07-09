@@ -1,0 +1,25 @@
+{
+  "instances": [
+    {
+      "name": "provider1",
+      "sip_login": "user1:pass1@sip1.example.com",
+      "pjsip_ipv6": false,
+      "modem_init_string": "ATE0\\12AT+MS=103,1\\12ATA\\12",
+      "agetty_program": "/usr/local/bin/dialup"
+    },
+    {
+      "name": "provider2",
+      "sip_login": "user2:pass2@sip2.example.com",
+      "pjsip_ipv6": true,
+      "modem_init_string": "ATE0\\12AT+MS=103,1\\12ATA\\12",
+      "agetty_program": "/usr/local/bin/dialup"
+    },
+    {
+      "name": "provider3-v34",
+      "sip_login": "user3:pass3@sip3.example.com",
+      "pjsip_ipv6": false,
+      "modem_init_string": "ATE0\\12AT+MS=132,0,4800,9600\\12ATA\\12",
+      "agetty_program": "/usr/local/bin/dialup"
+    }
+  ]
+}

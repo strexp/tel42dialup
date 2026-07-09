@@ -3,9 +3,6 @@ services:
     build: .
     container_name: dial-server
     network_mode: host
-    environment:
-      SIP_LOGIN: test:test@127.0.0.1
-      #PJSIP_IPV6: "1"
-      #MODEM_INIT_STRING: 'ATE0\12AT+MS=103,1\12ATA\12'
-      #AGETTY_PROGRAM: '/usr/local/bin/dialup'
+    volumes:
+      - ./config.json:/etc/tel42dialup/config.json:ro
     restart: unless-stopped

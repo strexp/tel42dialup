@@ -31,19 +31,11 @@ RUN LDFLAGS="-static" meson setup build \
 RUN mkdir -p /out \
     && cp "$(find build -type f -name agetty | head -1)" /out/agetty
 
-# ---------- go supervisord builder ----------
-FROM golang:alpine AS supervisor-builder
-
-RUN apk add --no-cache git
-WORKDIR /build
-RUN git clone --depth=1 https://github.com/ochinchina/supervisord .
-RUN CGO_ENABLED=0 GOOS=linux go build -tags release -a -ldflags="-s -w" -o /out/supervisord
-
 # ---------- menu builder ----------
 FROM golang:alpine AS menu-builder
 
 WORKDIR /build
-COPY menu/go.mod ./
+COPY menu/go.mod menu/go.sum ./
 COPY menu/*.go ./
 RUN CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w" -o /out/dialup
 
@@ -53,11 +45,9 @@ FROM scratch
 COPY --from=dmodem-builder    /out/d-modem      /usr/local/bin/d-modem
 COPY --from=dmodem-builder    /out/slmodemd     /usr/local/bin/slmodemd
 COPY --from=agetty-builder    /out/agetty       /usr/local/bin/agetty
-COPY --from=supervisor-builder /out/supervisord /usr/local/bin/supervisord
 COPY --from=menu-builder      /out/dialup       /usr/local/bin/dialup
 
 COPY container/* /etc/
+COPY container/tel42dialup /etc/tel42dialup/
 
-ENV MODEM_INIT_STRING=ATE0\12AT+MS=103,1\12ATA\12
-
-ENTRYPOINT ["/usr/local/bin/supervisord", "-c", "/etc/supervisord.conf"]
+ENTRYPOINT ["/usr/local/bin/dialup", "supervisor"]
