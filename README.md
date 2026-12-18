@@ -13,25 +13,32 @@ For every entry in `config.json`, the supervisor starts:
 1. `dmodemd` — D-Modem's modem daemon, with SIP, the data pumps and the
    AT command set built in. It creates `/dev/ttyDM<n>` and registers the
    instance's SIP account. Each instance uses its own local SIP port.
-2. `dialup agetty` — waits for the pty, then runs `agetty` with the
-   configured modem init string on that pty.
-3. `agetty` — opens the modem, dials with the init string, and runs
-   `/usr/local/bin/dmodem-login` (D-Modem/login) as the login program.
-   It asks for a username and password (guest access is enabled by
-   default) and then shows the configured menu.
+2. `dialup line` — waits for `/dev/ttyDM<n>`, sends the decoded init
+   string, and waits for the modem to answer a call. When `dmodemd`
+   reports `CONNECT`, it starts `/usr/local/bin/dmodem-login`
+   (D-Modem/login) on a private pty and bridges it to the call. When the
+   call ends (`NO CARRIER`) or the login program exits, it ends the
+   session and waits for the next call.
 
 The supervisor monitors every process and restarts it if it exits.
 Modem state (D-Modem's data file and NVRAM) is kept in
 `/var/lib/dmodem`.
 
-`agetty` and the Go program in `dialup/` are required in this standalone
-setup. `dmodem-login` is a login and menu program that talks to the
-caller over stdin/stdout; it does not open or initialize `/dev/ttyDM<n>`
-or send AT commands. `agetty` owns the pty, sends the modem init string
-(including `ATS0`), and runs `dmodem-login` for each call. The Go program
-in `dialup/` builds the `dialup` binary, which supervises `dmodemd` and
-starts one `agetty` per instance. Replacing them would mean adopting a
-PBX integration such as D-Modem's Asterisk/FreeSWITCH frontends.
+`dmodem-login` is a login and menu program that talks to the caller over
+stdin/stdout; it does not open or initialize `/dev/ttyDM<n>` or send AT
+commands. The Go program in `dialup/` builds the `dialup` binary, which
+supervises `dmodemd` and starts one `line` process per instance. That
+process owns `/dev/ttyDM<n>`, configures it, sends the modem init string,
+and gives `dmodem-login` a pty only after the modem has answered the
+call. This is why it does not use `getty`/`agetty`: a getty would start
+the login program at boot or as soon as a `RING` result arrives, before
+the call is in data mode.
+
+The Go code is split by responsibility: `main.go` and the command files
+handle the CLI, `internal/config` loads and validates the configuration,
+`internal/supervisor` manages `dmodemd` and `line` processes,
+`internal/line` implements the per-line call state machine, and
+`internal/tty` wraps Linux pty and termios operations.
 
 ## Configuration
 
@@ -45,14 +52,14 @@ Configuration is read from `/etc/tel42dialup/config.json`:
       "sip_login": "user1:pass1@sip1.example.com",
       "sip_port": 5060,
       "modem_init_string": "ATE0\\12AT+MS=103,1\\12ATS0=1\\12",
-      "agetty_program": "/usr/local/bin/dmodem-login"
+      "login_program": "/usr/local/bin/dmodem-login"
     },
     {
       "name": "provider2",
       "sip_login": "user2:pass2@sip2.example.com",
       "sip_port": 5061,
       "modem_init_string": "ATE0\\12AT+MS=103,1\\12ATS0=1\\12",
-      "agetty_program": "/usr/local/bin/dmodem-login"
+      "login_program": "/usr/local/bin/dmodem-login"
     }
   ]
 }
@@ -67,8 +74,8 @@ Configuration is read from `/etc/tel42dialup/config.json`:
 | `sip_port` | Local SIP port for this instance | `5060 + index` |
 | `sip_listen_addr` | Addresses/networks `dmodemd` listens on (`SIP_LISTEN_ADDR`) | all addresses |
 | `sip_accept_from` | Hosts allowed to call this instance (`SIP_ACCEPT_FROM`) | registrar / any |
-| `modem_init_string` | AT commands sent by `agetty` | `ATE0\12AT+MS=103,1\12ATS0=1\12` |
-| `agetty_program` | Login program run by `agetty` | `/usr/local/bin/dmodem-login` |
+| `modem_init_string` | AT commands sent to the modem; `\12`-style octal escapes are decoded | `ATE0\12AT+MS=103,1\12ATS0=1\12` |
+| `login_program` | Program started for each answered call | `/usr/local/bin/dmodem-login` |
 
 `sip_login` accepts IPv6 hosts in brackets, for example
 `user:pass@[2001:db8::1]`. D-Modem uses IPv6 automatically when it is
@@ -105,7 +112,10 @@ for all menu, terminal and authentication options.
 
 Incoming calls are answered automatically when the init string contains
 `ATS0=n` with a non-zero value. The default init string sets `ATS0=1`.
-Set `ATS0=0` to disable auto-answer.
+If no `S0` command is present, `ATS0=1` is appended automatically. Set
+`ATS0=0` to disable auto-answer. Leave result codes in verbose mode: the
+line process waits for the `CONNECT` result, so `ATV0` and `ATQ1` are not
+supported.
 
 ## Usage
 
@@ -153,11 +163,11 @@ their GitHub repositories.
 ## Commands
 
 ```text
-dialup [agetty|config-check|supervisor]
+dialup [line|config-check|supervisor]
 
-  agetty               wait for /dev/ttyDM<n>, then run agetty
+  line                 manage /dev/ttyDM<n> and run the login program per call
   config-check [path]  validate the configuration file
-  supervisor [path]    manage dmodemd and agetty processes
+  supervisor [path]    manage dmodemd and line processes
 ```
 
 ## LICENSE

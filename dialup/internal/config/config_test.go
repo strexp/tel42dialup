@@ -1,4 +1,4 @@
-package main
+package config
 
 import (
 	"os"
@@ -34,14 +34,14 @@ func TestLoadConfigDefaults(t *testing.T) {
 	if got := config.Instances[1].SIPPort; got != 6000 {
 		t.Errorf("explicit port = %d, want 6000", got)
 	}
-	if got := config.Instances[0].ModemInitString; got != defaultModemInitString {
+	if got := config.Instances[0].ModemInitString; got != DefaultModemInitString {
 		t.Errorf("default init string = %q", got)
 	}
-	if got := config.Instances[0].AGETTYProgram; got != defaultAGETTYProgram {
-		t.Errorf("default agetty program = %q", got)
+	if got := config.Instances[0].LoginProgram; got != DefaultLoginProgram {
+		t.Errorf("default login program = %q", got)
 	}
-	if defaultAGETTYProgram != "/usr/local/bin/dmodem-login" {
-		t.Errorf("default agetty program is not D-Modem/login: %q", defaultAGETTYProgram)
+	if DefaultLoginProgram != "/usr/local/bin/dmodem-login" {
+		t.Errorf("default login program is not D-Modem/login: %q", DefaultLoginProgram)
 	}
 }
 
@@ -71,32 +71,11 @@ func TestLoadConfigRejectsDuplicateNames(t *testing.T) {
 	}
 }
 
-func TestInstanceEnvReplacesInheritedValue(t *testing.T) {
-	env := instanceEnv([]string{"PATH=/bin", "SIP_LOGIN=inherited:inherited@inherited"}, map[string]string{
-		"SIP_LOGIN": "override:override@override",
-	})
-
-	var login []string
-	for _, item := range env {
-		if strings.HasPrefix(item, "SIP_LOGIN=") {
-			login = append(login, item)
-		}
+func TestModemDeviceName(t *testing.T) {
+	if got := ModemDevice(3); got != "/dev/ttyDM3" {
+		t.Errorf("ModemDevice(3) = %q", got)
 	}
-	if len(login) != 1 || login[0] != "SIP_LOGIN=override:override@override" {
-		t.Errorf("SIP_LOGIN entries = %v", login)
-	}
-}
-
-func TestModemTTYNameForAgetty(t *testing.T) {
-	if got := modemDevice(3); got != "/dev/ttyDM3" {
-		t.Errorf("modemDevice(3) = %q", got)
-	}
-	if got := modemTTYName(3); got != "ttyDM3" {
-		t.Errorf("modemTTYName(3) = %q, agetty expects a name without /dev/", got)
-	}
-
-	argv := agettyArgv(&InstanceConfig{AGETTYProgram: "/usr/local/bin/dmodem-login"}, 3)
-	if got := argv[len(argv)-1]; got != "ttyDM3" {
-		t.Errorf("agetty device argument = %q, want ttyDM3", got)
+	if got := ModemName(3); got != "dmodem3" {
+		t.Errorf("ModemName(3) = %q", got)
 	}
 }

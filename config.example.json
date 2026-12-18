@@ -5,21 +5,21 @@
       "sip_login": "user1:pass1@sip1.example.com",
       "sip_port": 5060,
       "modem_init_string": "ATE0\\12AT+MS=103,1\\12ATS0=1\\12",
-      "agetty_program": "/usr/local/bin/dmodem-login"
+      "login_program": "/usr/local/bin/dmodem-login"
     },
     {
       "name": "provider2",
       "sip_login": "user2:pass2@sip2.example.com",
       "sip_port": 5061,
       "modem_init_string": "ATE0\\12AT+MS=103,1\\12ATS0=1\\12",
-      "agetty_program": "/usr/local/bin/dmodem-login"
+      "login_program": "/usr/local/bin/dmodem-login"
     },
     {
       "name": "provider3-v34",
       "sip_login": "user3:pass3@sip3.example.com",
       "sip_port": 5062,
       "modem_init_string": "ATE0\\12AT+MS=132,0,4800,9600\\12ATS0=1\\12",
-      "agetty_program": "/usr/local/bin/dmodem-login"
+      "login_program": "/usr/local/bin/dmodem-login"
     }
   ]
 }
