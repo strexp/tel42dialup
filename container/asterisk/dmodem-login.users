@@ -1,0 +1,12 @@
+# dmodem-login.users - user:password, one per line (mode 0600)
+#
+# Generate a bcrypt hash with:
+#
+#   dmodem-login -hash
+#
+# Add accounts as user:$2a$10$..., for example:
+#
+# alice:$2a$10$...
+#
+# A locked account is written user:!hash.  What follows a second : is a
+# note.  Guest access is enabled in dmodem-login.conf.

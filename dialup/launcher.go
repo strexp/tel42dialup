@@ -5,9 +5,14 @@ import (
 	"os"
 	"strconv"
 	"syscall"
+	"time"
 )
 
-const defaultConfigPath = "/etc/tel42dialup/config.json"
+const (
+	defaultConfigPath  = "/etc/tel42dialup/config.json"
+	agettyPath         = "/usr/local/bin/agetty"
+	modemDeviceTimeout = 30 * time.Second
+)
 
 func runAgetty() {
 	// Determine which instance to run
@@ -57,8 +62,13 @@ func runAgetty() {
 }
 
 func runAgettyWithInstance(instance *InstanceConfig, index int) {
-	// Use indexed modem device
-	modemDevice := fmt.Sprintf("/dev/modem%d", index)
+	// D-Modem creates /dev/ttyDM<index>. dmodemd may still be starting,
+	// so wait for it instead of relying on a fixed sleep.
+	device := modemDevice(index)
+	if err := waitForDevice(device, modemDeviceTimeout); err != nil {
+		fmt.Fprintf(os.Stderr, "Cannot open modem device: %v\n", err)
+		os.Exit(1)
+	}
 
 	argv := []string{
 		"agetty",
@@ -68,12 +78,27 @@ func runAgettyWithInstance(instance *InstanceConfig, index int) {
 		"--noissue",
 		"--local-line",
 		"--init-string", instance.ModemInitString,
-		modemDevice,
+		device,
 	}
 
-	// Pass through current environment (which already contains SIP_LOGIN and PJSIP_IPV6 from supervisor)
+	// Pass through the environment that the supervisor prepared for it.
 	if err := syscall.Exec(agettyPath, argv, os.Environ()); err != nil {
 		fmt.Fprintln(os.Stderr, "exec agetty:", err)
 		os.Exit(1)
+	}
+}
+
+func waitForDevice(path string, timeout time.Duration) error {
+	deadline := time.Now().Add(timeout)
+	for {
+		if _, err := os.Stat(path); err == nil {
+			return nil
+		} else if !os.IsNotExist(err) {
+			return err
+		}
+		if time.Now().After(deadline) {
+			return fmt.Errorf("timed out waiting for %s", path)
+		}
+		time.Sleep(100 * time.Millisecond)
 	}
 }
