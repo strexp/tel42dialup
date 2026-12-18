@@ -70,7 +70,17 @@ func runAgettyWithInstance(instance *InstanceConfig, index int) {
 		os.Exit(1)
 	}
 
-	argv := []string{
+	argv := agettyArgv(instance, index)
+
+	// Pass through the environment that the supervisor prepared for it.
+	if err := syscall.Exec(agettyPath, argv, os.Environ()); err != nil {
+		fmt.Fprintln(os.Stderr, "exec agetty:", err)
+		os.Exit(1)
+	}
+}
+
+func agettyArgv(instance *InstanceConfig, index int) []string {
+	return []string{
 		"agetty",
 		"-n", "-p",
 		"-l", instance.AGETTYProgram,
@@ -78,13 +88,7 @@ func runAgettyWithInstance(instance *InstanceConfig, index int) {
 		"--noissue",
 		"--local-line",
 		"--init-string", instance.ModemInitString,
-		device,
-	}
-
-	// Pass through the environment that the supervisor prepared for it.
-	if err := syscall.Exec(agettyPath, argv, os.Environ()); err != nil {
-		fmt.Fprintln(os.Stderr, "exec agetty:", err)
-		os.Exit(1)
+		modemTTYName(index),
 	}
 }
 

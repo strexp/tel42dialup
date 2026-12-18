@@ -86,3 +86,17 @@ func TestInstanceEnvReplacesInheritedValue(t *testing.T) {
 		t.Errorf("SIP_LOGIN entries = %v", login)
 	}
 }
+
+func TestModemTTYNameForAgetty(t *testing.T) {
+	if got := modemDevice(3); got != "/dev/ttyDM3" {
+		t.Errorf("modemDevice(3) = %q", got)
+	}
+	if got := modemTTYName(3); got != "ttyDM3" {
+		t.Errorf("modemTTYName(3) = %q, agetty expects a name without /dev/", got)
+	}
+
+	argv := agettyArgv(&InstanceConfig{AGETTYProgram: "/usr/local/bin/dmodem-login"}, 3)
+	if got := argv[len(argv)-1]; got != "ttyDM3" {
+		t.Errorf("agetty device argument = %q, want ttyDM3", got)
+	}
+}

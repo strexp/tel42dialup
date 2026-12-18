@@ -102,6 +102,12 @@ func modemDevice(index int) string {
 	return fmt.Sprintf("/dev/ttyDM%d", index)
 }
 
+// modemTTYName returns the device name for agetty, which prepends /dev/
+// itself. Passing the full path would make agetty open /dev//dev/ttyDM<n>.
+func modemTTYName(index int) string {
+	return fmt.Sprintf("ttyDM%d", index)
+}
+
 // GetInstance returns an instance by name, or nil if not found
 func (c *Config) GetInstance(name string) *InstanceConfig {
 	for i := range c.Instances {
