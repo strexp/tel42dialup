@@ -62,7 +62,7 @@ FROM alpine:latest
 
 # dmodemd links libstdc++ and libgcc; libre and Mbed TLS are static.
 RUN apk add --no-cache libstdc++ libgcc \
-    && mkdir -p /var/lib/dmodem /var/lib/dmodem-login
+    && mkdir -p /var/lib/dmodem /var/lib/dmodem-login /etc/tel42dialup
 
 COPY --from=dmodem-builder    /out/dmodemd     /usr/local/bin/dmodemd
 COPY --from=agetty-builder    /out/agetty      /usr/local/bin/agetty
@@ -71,7 +71,6 @@ COPY --from=login-builder     /out/dmodem-login /usr/local/bin/dmodem-login
 
 COPY container/dn42.crt container/group container/issue.dial container/passwd /etc/
 COPY container/asterisk/ /etc/asterisk/
-COPY container/tel42dialup/ /etc/tel42dialup/
 RUN chmod 600 /etc/asterisk/dmodem-login.users \
     && chmod 640 /etc/asterisk/dmodem-login.conf
 
